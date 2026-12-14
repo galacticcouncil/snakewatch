@@ -14,6 +14,7 @@ export const whaleAmount = (Number(process.env.WHALE_AMOUNT) || 10) * 10 ** 12;
 export const grafanaUrl = process.env.GRAFANA || 'https://grafana.hydradx.cloud/api/ds/query';
 export const grafanaDatasource = process.env.GRAFANA_DATASOURCE || 10;
 export const port = process.env.PORT || 3000;
+export const juicerSubLoop = process.env.JUICER_SUBLOOP || '0x2df1d70f413b5edd16bb794791117948a7436a45';
 export const liquidationAlert = Number(process.env.LIQ_ALERT);
 export const priceDivergenceThreshold = Number(process.env.PRICE_DIVERGENCE); // e.g 0.03 = 3%
 export const timeout = Number(process.env.TIMEOUT) || 120;

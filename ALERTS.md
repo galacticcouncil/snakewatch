@@ -137,6 +137,26 @@ token1 = HOLLAR `222`). Adding a vault is one entry.
 **Behavior:** Discord broadcast only (like the xyk / BIL feeds), not the Slack alert subsystem.
 Always registered — no toggle.
 
+### Juicer vault deposits and withdrawals
+
+Snakewatch posts to Discord for every vault holding `VAULT_ROLE` on Juicer's shared
+SubLoop at the event block. Newly registered vaults are picked up automatically.
+`JUICER_SUBLOOP` defaults to the Hydration mainnet loop. Set it to the loop proxy
+address when running against a different Juicer deployment.
+
+- A deposit credits the receiver named in `Deposited`, including deposits routed through an adapter.
+- A withdrawal request shows the owner, the number of vault shares requested, and the request ID.
+- A payout shows the collateral delivered to the receiver by each `Claimed` event, including partial claims.
+  Keeper settlement makes funds claimable and produces no additional feed message.
+
+Each message shows used capacity and the vault's deposit cap in collateral units at the end of the
+event block. Usage comes from `stayingAssets()` on vaults that release capacity when exits are queued
+and from `totalAssets()` on earlier implementations. If the cap read fails, the activity still posts.
+
+```text
+🧃 **jBTC** · **0.025 tBTC** deposited for <account> · deposit cap **1.275 / 2.22 tBTC**
+```
+
 ### ICE Intent Fills
 
 **Purpose:** Report intents settled by ICE (`ice.submit_solution`) per intent owner, batched so that

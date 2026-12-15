@@ -108,8 +108,10 @@ const maybeUrl = address => {
 }
 export const icon = address => currencies[0]?.symbol === 'HDX' ? emojify(address) : `🐍`;
 export const formatAccount = (address, whale) => (whale ? '🐋' : icon(address)) + `${maybeUrl(address)}`;
-export const formatAmount = ({amount, currencyId}) => new Intl.NumberFormat('en-US', {maximumSignificantDigits: 4})
-  .format(Number(amount) / 10 ** decimals(currencyId)).replace(/,/g, " ") + ' ' + symbol(currencyId);
+const tokenNumbers = new Intl.NumberFormat('en-US', {maximumSignificantDigits: 4});
+export const formatTokenAmount = (amount, tokenDecimals, tokenSymbol) =>
+  tokenNumbers.format(Number(amount) / 10 ** tokenDecimals).replace(/,/g, " ") + ' ' + tokenSymbol;
+export const formatAmount = ({amount, currencyId}) => formatTokenAmount(amount, decimals(currencyId), symbol(currencyId));
 export const formatUsdValue = value => {
   if (!value) {
     return '';

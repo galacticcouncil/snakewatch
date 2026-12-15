@@ -137,6 +137,30 @@ token1 = HOLLAR `222`). Adding a vault is one entry.
 **Behavior:** Discord broadcast only (like the xyk / BIL feeds), not the Slack alert subsystem.
 Always registered — no toggle.
 
+### Juicer vault deposits and withdrawals
+
+Snakewatch posts to Discord for every vault holding `VAULT_ROLE` on Juicer's shared
+SubLoop at the event block. Newly registered vaults are picked up automatically.
+`JUICER_SUBLOOP` defaults to the Hydration mainnet loop. Set it to the loop proxy
+address when running against a different Juicer deployment.
+
+- A deposit shows the collateral amount and the account credited by the vault, including deposits routed through an adapter.
+- A withdrawal request shows the owner and the amount requested in vault shares.
+- A payout shows the collateral delivered to the receiver by each `Claimed` event, including partial claims.
+  Keeper settlement makes funds claimable and produces no additional feed message.
+
+Each message ends with the remaining deposit capacity in collateral units at the end of the event block.
+The feed displays tBTC collateral amounts as BTC.
+Vaults using `stayingAssets()` free capacity on the withdrawal request. Earlier vaults using
+`totalAssets()` free it on payout. The feed says “increasing capacity to” at the stage that frees room.
+Full vaults show zero remaining. If either read fails, the message says remaining capacity is unavailable.
+
+```text
+<account> deposited **0.01 BTC** to 🍊 Juicer lowering capacity to 2.21 BTC
+<account> requested a withdrawal of **0.005 jBTC** from 🍊 Juicer increasing capacity to 2.215 BTC
+<account> has withdrawn **0.005 BTC** from 🍊 Juicer (2.215 BTC remaining)
+```
+
 ### ICE Intent Fills
 
 **Purpose:** Report intents settled by ICE (`ice.submit_solution`) per intent owner, batched so that

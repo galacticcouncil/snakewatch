@@ -53,4 +53,13 @@ const degens = {
   '7KuHrDdWdFs53fRPpzZXngS6wdymqAQ398VYUuyYkQwXpE4j': '<:polkadot:1064520790978080818>',
   '7KATdGae91uodYHAhxuA7Re7ijGTDAFFa9ykVhUhJf9kEAR5': '<:HOLLAR:1419786409664970834>',
   '7Jc3x1xkaLKjgzPEN9Yy1sxbYP84kAEkn39VKr5BAmHMNMuw': '<:HDX:1419786558357377185>',
+  '7KATdGbAmT8AaBhKXT45vYHTcXvgPb5C98HjhaDK2VMjHvy4': '🧃', // Juicer jETH vault
+  '7KATdGavGMCWHgL2WS3ok2hm7FFUkTgA1LfgPwfoLyiTwQ8k': '🧃', // Juicer jBTC vault
+  '7KATdGaoLy9hy5ZiP3WGrduoHKwio4d9aijYbStVEGh3JG2g': '🧃', // Juicer SubLoop
+  '7KATdGb7U34Fd7js6qYuxoLAGPVscnkqV1tZ8z94KN7xHWUU': '🧃', // Juicer keeper0
+  '7KATdGbFDadv17qZxjDN3rGUZ7XtikrYCpFFNRawwYdYjRWN': '🧃', // Juicer keeper1
+  '7KATdGauC495bYWLhHj7Mc5Fwjx3Rr6L1BE6KkWFKdHxrKxz': '🧃', // Juicer MainDebt ETH
+  '7KATdGb3BZqkCHGCYr3MXhrXoYzS24tkcURgbjtcFnkqzrw6': '🧃', // Juicer MainDebt BTC
+  '7KATdGb9FJM91CXEGupj2jXtkmswuijuP3bRXvXQfgjpfTAZ': '🧃', // Juicer Harvester
+  '7KATdGbBvQzvkwVPQtGc7t2dnwtG8MXQKksiJ8kTABAoCLbk': '🧃', // Juicer FeeController
 };

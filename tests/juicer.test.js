@@ -90,7 +90,7 @@ it('distinguishes the request owner from the recipient of a partial payout', asy
   await emit(newVault, 'RedeemSettled', [7, units('0.4')]);
   await emit(newVault, 'Claimed', [7, bob, units('0.125')]);
   expect(broadcast.mock.calls.map(([message]) => message)).toEqual([
-    `${formatAccount(alice)} requested a withdrawal of **0.5 jNEW** from 🍊 Juicer (0.945 NEW remaining)`,
+    `${formatAccount(alice)} requested a withdrawal of **0.5 jNEW** from 🍊 Juicer increasing capacity to 0.945 NEW`,
     `${formatAccount(bob)} has withdrawn **0.125 NEW** from 🍊 Juicer (0.945 NEW remaining)`,
   ]);
 });
@@ -108,11 +108,17 @@ it.each([
     code: ethers.errors.CALL_EXCEPTION, data: '0x',
     error: {code: 'SERVER_ERROR', error: {code: -32603, message: 'VM Exception while processing transaction: revert', data: '0x'}},
   })],
-])('uses total assets to calculate remaining room on a legacy %s', async (_, stayingAssets) => {
+])('reports a capacity increase only on payout for a legacy vault (%s)', async (_, stayingAssets) => {
+  chain(ethVault, {share: 'jETH', asset: 'GETH', decimals: 6, cap: '2',
+    overrides: {stayingAssets, totalAssets: 1500000}});
+  await emit(ethVault, 'RedeemRequested', [3, alice, 250000]);
   chain(ethVault, {share: 'jETH', asset: 'GETH', decimals: 6, cap: '2',
     overrides: {stayingAssets, totalAssets: 1250000}});
   await emit(ethVault, 'Claimed', [3, alice, 250000]);
-  expect(broadcast).toHaveBeenCalledWith(expect.stringContaining('(0.75 GETH remaining)'));
+  expect(broadcast.mock.calls.map(([message]) => message)).toEqual([
+    `${formatAccount(alice)} requested a withdrawal of **0.25 jETH** from 🍊 Juicer (0.5 GETH remaining)`,
+    `${formatAccount(alice)} has withdrawn **0.25 GETH** from 🍊 Juicer increasing capacity to 0.75 GETH`,
+  ]);
 });
 
 it.each(['0', '1', '1.5'])('shows zero remaining when usage meets or exceeds a cap of %s', async cap => {

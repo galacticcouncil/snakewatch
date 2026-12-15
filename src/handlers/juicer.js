@@ -28,9 +28,10 @@ async function collateralMetadata(vault, at) {
   return {symbol: symbol === 'tBTC' && decimals !== null ? 'BTC' : symbol, decimals};
 }
 
-async function capUsed(vault, at) {
+async function capUsage(vault, at) {
   try {
-    return await vault.stayingAssets(at);
+    // Queued exits already free room on vaults that count only staying assets.
+    return {used: await vault.stayingAssets(at), releaseEvent: 'RedeemRequested'};
   } catch (error) {
     // Earlier implementations used totalAssets() for the deposit check and
     // revert with empty data for the unknown stayingAssets() selector.
@@ -39,10 +40,20 @@ async function capUsed(vault, at) {
     const cause = error.error?.error ?? error.error;
     const reverted = !cause || (cause.data === '0x' && /revert/i.test(cause.message));
     if (error.code === ethers.errors.CALL_EXCEPTION && error.data === '0x' && reverted) {
-      return vault.totalAssets(at);
+      return {used: await vault.totalAssets(at), releaseEvent: 'Claimed'};
     }
     throw error;
   }
+}
+
+function formatCapacity(name, cap, usage, amount) {
+  if (cap === null || usage === null) return '(remaining capacity unavailable)';
+  const {used, releaseEvent} = usage;
+  const hasRoom = cap.gt(used);
+  const remaining = amount(hasRoom ? cap.sub(used) : 0);
+  if (name === 'Deposited') return `lowering capacity to ${remaining}`;
+  if (name === releaseEvent && hasRoom) return `increasing capacity to ${remaining}`;
+  return `(${remaining} remaining)`;
 }
 
 async function notify({event, log: {name, args}, blockNumber}) {
@@ -53,11 +64,11 @@ async function notify({event, log: {name, args}, blockNumber}) {
 
   const vault = new ethers.Contract(address, vaultAbi, provider);
   const recipient = args.user ?? args.owner ?? args.receiver;
-  const [who, share, collateral, used, cap] = await Promise.all([
+  const [who, share, collateral, usage, cap] = await Promise.all([
     toAccount(recipient).then(formatAccount).catch(() => `\`${recipient}\``),
     name === 'RedeemRequested' ? vault.symbol(at).catch(() => address) : null,
     collateralMetadata(vault, at).catch(() => ({symbol: 'collateral', decimals: null})),
-    capUsed(vault, at).catch(() => null),
+    capUsage(vault, at).catch(() => null),
     vault.tvlCap(at).catch(() => null),
   ]);
 
@@ -66,11 +77,7 @@ async function notify({event, log: {name, args}, blockNumber}) {
   const amount = (value, symbol = collateral.symbol) => collateral.decimals === null
     ? `${value} base units of ${symbol}`
     : formatTokenAmount(value, collateral.decimals, symbol);
-  let capacity = '(remaining capacity unavailable)';
-  if (cap !== null && used !== null) {
-    const remaining = amount(cap.gt(used) ? cap.sub(used) : 0);
-    capacity = name === 'Deposited' ? `lowering capacity to ${remaining}` : `(${remaining} remaining)`;
-  }
+  const capacity = formatCapacity(name, cap, usage, amount);
   let action;
   switch (name) {
     case 'Deposited':

@@ -151,12 +151,13 @@ address when running against a different Juicer deployment.
 
 Each message ends with the remaining deposit capacity in collateral units at the end of the event block.
 The feed displays tBTC collateral amounts as BTC.
-Remaining capacity is the deposit cap less `stayingAssets()`, or less `totalAssets()` on earlier vaults,
-with a floor of zero. If either read fails, the message says remaining capacity is unavailable.
+Vaults using `stayingAssets()` free capacity on the withdrawal request. Earlier vaults using
+`totalAssets()` free it on payout. The feed says “increasing capacity to” at the stage that frees room.
+Full vaults show zero remaining. If either read fails, the message says remaining capacity is unavailable.
 
 ```text
 <account> deposited **0.01 BTC** to 🍊 Juicer lowering capacity to 2.21 BTC
-<account> requested a withdrawal of **0.005 jBTC** from 🍊 Juicer (2.215 BTC remaining)
+<account> requested a withdrawal of **0.005 jBTC** from 🍊 Juicer increasing capacity to 2.215 BTC
 <account> has withdrawn **0.005 BTC** from 🍊 Juicer (2.215 BTC remaining)
 ```
 

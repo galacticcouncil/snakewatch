@@ -155,9 +155,9 @@ Remaining capacity is the deposit cap less `stayingAssets()`, or less `totalAsse
 with a floor of zero. If either read fails, the message says remaining capacity is unavailable.
 
 ```text
-<account> deposited **0.01 BTC** to 🍊 Juicer (2.21 BTC remaining)
+<account> deposited **0.01 BTC** to 🍊 Juicer lowering capacity to 2.21 BTC
 <account> requested a withdrawal of **0.005 jBTC** from 🍊 Juicer (2.215 BTC remaining)
-<account> received **0.005 BTC** from a 🍊 Juicer withdrawal (2.215 BTC remaining)
+<account> has withdrawn **0.005 BTC** from 🍊 Juicer (2.215 BTC remaining)
 ```
 
 ### ICE Intent Fills

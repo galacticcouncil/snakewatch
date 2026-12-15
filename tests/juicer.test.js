@@ -78,7 +78,7 @@ it.each([
   await emit(vault, 'Deposited', [alice, units('0.025'), units('0.02')]);
   expect(broadcast).toHaveBeenCalledTimes(1);
   expect(broadcast).toHaveBeenCalledWith(
-    `${formatAccount(alice)} deposited **0.025 ${displayAsset}** to 🍊 Juicer (0.945 ${displayAsset} remaining)`,
+    `${formatAccount(alice)} deposited **0.025 ${displayAsset}** to 🍊 Juicer lowering capacity to 0.945 ${displayAsset}`,
   );
   expect(reads.every(read => read.blockTag === height)).toBe(true);
   expect(reads.map(read => read.name)).not.toContain('totalAssets');
@@ -91,7 +91,7 @@ it('distinguishes the request owner from the recipient of a partial payout', asy
   await emit(newVault, 'Claimed', [7, bob, units('0.125')]);
   expect(broadcast.mock.calls.map(([message]) => message)).toEqual([
     `${formatAccount(alice)} requested a withdrawal of **0.5 jNEW** from 🍊 Juicer (0.945 NEW remaining)`,
-    `${formatAccount(bob)} received **0.125 NEW** from a 🍊 Juicer withdrawal (0.945 NEW remaining)`,
+    `${formatAccount(bob)} has withdrawn **0.125 NEW** from 🍊 Juicer (0.945 NEW remaining)`,
   ]);
 });
 
@@ -126,7 +126,7 @@ it('subtracts in base units before applying the feed’s amount precision and gr
     used: '9007199254.740992', cap: '9007199254.740993'});
   await emit(newVault, 'Claimed', [4, bob, units('12345.6789')]);
   expect(broadcast).toHaveBeenCalledWith(
-    `${formatAccount(bob)} received **12 350 NEW** from a 🍊 Juicer withdrawal (0.000001 NEW remaining)`,
+    `${formatAccount(bob)} has withdrawn **12 350 NEW** from 🍊 Juicer (0.000001 NEW remaining)`,
   );
 });
 
@@ -150,6 +150,6 @@ it('labels raw amounts when collateral decimals are unavailable', async () => {
   chain(btcVault, {share: 'jBTC', asset: 'tBTC', decimals: 18, overrides: {decimals: null}});
   await emit(btcVault, 'Deposited', [alice, 123, 123]);
   expect(broadcast).toHaveBeenCalledWith(
-    `${formatAccount(alice)} deposited **123 base units of tBTC** to 🍊 Juicer (945000000000000000 base units of tBTC remaining)`,
+    `${formatAccount(alice)} deposited **123 base units of tBTC** to 🍊 Juicer lowering capacity to 945000000000000000 base units of tBTC`,
   );
 });

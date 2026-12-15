@@ -66,9 +66,11 @@ async function notify({event, log: {name, args}, blockNumber}) {
   const amount = (value, symbol = collateral.symbol) => collateral.decimals === null
     ? `${value} base units of ${symbol}`
     : formatTokenAmount(value, collateral.decimals, symbol);
-  const remaining = cap === null || used === null
-    ? 'remaining capacity unavailable'
-    : `${amount(cap.gt(used) ? cap.sub(used) : 0)} remaining`;
+  let capacity = '(remaining capacity unavailable)';
+  if (cap !== null && used !== null) {
+    const remaining = amount(cap.gt(used) ? cap.sub(used) : 0);
+    capacity = name === 'Deposited' ? `lowering capacity to ${remaining}` : `(${remaining} remaining)`;
+  }
   let action;
   switch (name) {
     case 'Deposited':
@@ -78,8 +80,8 @@ async function notify({event, log: {name, args}, blockNumber}) {
       action = `requested a withdrawal of **${amount(args.shares, share)}** from ${juicerLabel}`;
       break;
     case 'Claimed':
-      action = `received **${amount(args.collateral)}** from a ${juicerLabel} withdrawal`;
+      action = `has withdrawn **${amount(args.collateral)}** from ${juicerLabel}`;
       break;
   }
-  broadcast(`${who} ${action} (${remaining})`);
+  broadcast(`${who} ${action} ${capacity}`);
 }

@@ -8,13 +8,16 @@ const call = jest.fn();
 const eventsAt = jest.fn();
 jest.unstable_mockModule('../src/api.js', () => ({
   api: () => ({query: {system: {events: {at: eventsAt}}}}),
+  sdk: jest.fn(),
 }));
 jest.unstable_mockModule('../src/utils/evm.js', () => ({
   provider: {_isProvider: true, call, resolveName: async address => address},
   toAccount: async address => address,
+  fromAccount: () => null,
 }));
-jest.unstable_mockModule('../src/currencies.js', () => ({formatAccount: address => address}));
+jest.unstable_mockModule('../src/utils/assethub.js', () => ({metadata: jest.fn()}));
 jest.unstable_mockModule('../src/discord.js', () => ({broadcast}));
+const {formatAccount} = await import('../src/currencies.js');
 const {Events} = await import('../src/events.js');
 const {default: juicer} = await import('../src/handlers/juicer.js');
 
@@ -75,7 +78,7 @@ it.each([
   await emit(vault, 'Deposited', [alice, units('0.025'), units('0.02')]);
   expect(broadcast).toHaveBeenCalledTimes(1);
   expect(broadcast).toHaveBeenCalledWith(
-    `🧃 **${share}** · **0.025 ${asset}** deposited for ${alice} · deposit cap **1.275 / 2.22 ${asset}**`,
+    `${formatAccount(alice)} received **0.02 ${share}** for a **0.025 ${asset}** deposit into the 🧃 ${share} vault (0.945 ${asset} remaining)`,
   );
   expect(reads.every(read => read.blockTag === height)).toBe(true);
   expect(reads.map(read => read.name)).not.toContain('totalAssets');
@@ -87,8 +90,8 @@ it('distinguishes the request owner from the recipient of a partial payout', asy
   await emit(newVault, 'RedeemSettled', [7, units('0.4')]);
   await emit(newVault, 'Claimed', [7, bob, units('0.125')]);
   expect(broadcast.mock.calls.map(([message]) => message)).toEqual([
-    `🧃 **jNEW** · ${alice} requested withdrawal #7 of **0.5 jNEW** · deposit cap **1.275 / 2.22 NEW**`,
-    `🧃 **jNEW** · withdrawal #7 paid **0.125 NEW** to ${bob} · deposit cap **1.275 / 2.22 NEW**`,
+    `${formatAccount(alice)} requested a withdrawal of **0.5 jNEW** from the 🧃 jNEW vault (0.945 NEW remaining)`,
+    `${formatAccount(bob)} received **0.125 NEW** from a 🧃 jNEW withdrawal (0.945 NEW remaining)`,
   ]);
 });
 
@@ -105,31 +108,47 @@ it.each([
     code: ethers.errors.CALL_EXCEPTION, data: '0x',
     error: {code: 'SERVER_ERROR', error: {code: -32603, message: 'VM Exception while processing transaction: revert', data: '0x'}},
   })],
-])('reads the legacy cap basis on %s and preserves a zero cap', async (_, stayingAssets) => {
-  chain(ethVault, {share: 'jETH', asset: 'GETH', decimals: 6, cap: '0',
+])('uses total assets to calculate remaining room on a legacy %s', async (_, stayingAssets) => {
+  chain(ethVault, {share: 'jETH', asset: 'GETH', decimals: 6, cap: '2',
     overrides: {stayingAssets, totalAssets: 1250000}});
   await emit(ethVault, 'Claimed', [3, alice, 250000]);
-  expect(broadcast).toHaveBeenCalledWith(expect.stringContaining('deposit cap **1.25 / 0 GETH**'));
+  expect(broadcast).toHaveBeenCalledWith(expect.stringContaining('(0.75 GETH remaining)'));
+});
+
+it.each(['0', '1', '1.5'])('shows zero remaining when usage meets or exceeds a cap of %s', async cap => {
+  chain(btcVault, {share: 'jBTC', asset: 'tBTC', used: '1.5', cap});
+  await emit(btcVault, 'RedeemRequested', [8, alice, 1]);
+  expect(broadcast).toHaveBeenCalledWith(expect.stringContaining('(0 tBTC remaining)'));
+});
+
+it('subtracts in base units before applying the feed’s amount precision and grouping', async () => {
+  const {units} = chain(newVault, {share: 'jNEW', asset: 'NEW', decimals: 6,
+    used: '9007199254.740992', cap: '9007199254.740993'});
+  await emit(newVault, 'Claimed', [4, bob, units('12345.6789')]);
+  expect(broadcast).toHaveBeenCalledWith(
+    `${formatAccount(bob)} received **12 350 NEW** from a 🧃 jNEW withdrawal (0.000001 NEW remaining)`,
+  );
 });
 
 it('still reports activity when the cap read fails', async () => {
   chain(btcVault, {share: 'jBTC', asset: 'tBTC', overrides: {tvlCap: new Error('RPC unavailable')}});
   await emit(btcVault, 'Deposited', [alice, 1, 1]);
-  expect(broadcast).toHaveBeenCalledWith(expect.stringContaining('deposited for ' + alice + ' · deposit cap unavailable'));
+  expect(broadcast).toHaveBeenCalledWith(expect.stringContaining('deposit into the 🧃 jBTC vault (remaining capacity unavailable)'));
 });
 
-it('shows the cap alone when the RPC cannot read usage', async () => {
+it('marks remaining room unknown when the RPC cannot read usage', async () => {
   const rpcError = Object.assign(new Error('missing revert data'), {
     code: ethers.errors.CALL_EXCEPTION, data: '0x', error: new Error('RPC timed out'),
   });
   const {reads} = chain(btcVault, {share: 'jBTC', asset: 'tBTC', overrides: {stayingAssets: rpcError}});
   await emit(btcVault, 'Claimed', [4, bob, 1]);
-  expect(broadcast).toHaveBeenCalledWith(expect.stringContaining('deposit cap **2.22 tBTC**'));
+  expect(broadcast).toHaveBeenCalledWith(expect.stringContaining('(remaining capacity unavailable)'));
   expect(reads.map(read => read.name)).not.toContain('totalAssets');
 });
 
 it('labels raw amounts when collateral decimals are unavailable', async () => {
   chain(newVault, {share: 'jNEW', asset: 'NEW', decimals: 6, overrides: {decimals: null}});
   await emit(newVault, 'Deposited', [alice, 123, 123]);
-  expect(broadcast).toHaveBeenCalledWith(expect.stringContaining('**123 base units of NEW** deposited'));
+  expect(broadcast).toHaveBeenCalledWith(expect.stringContaining('**123 base units of NEW** deposit'));
+  expect(broadcast).toHaveBeenCalledWith(expect.stringContaining('(945000 base units of NEW remaining)'));
 });

@@ -1,6 +1,6 @@
 import ethers from "ethers";
 import {juicerSubLoop} from "../config.js";
-import {formatAccount} from "../currencies.js";
+import {formatAccount, formatTokenAmount} from "../currencies.js";
 import {broadcast} from "../discord.js";
 import vaultAbi from "../resources/juicer-vault.abi.js";
 import {provider, toAccount} from "../utils/evm.js";
@@ -8,7 +8,6 @@ import {provider, toAccount} from "../utils/evm.js";
 const vaultRole = ethers.utils.id('VAULT_ROLE');
 const loop = new ethers.Contract(juicerSubLoop, ['function hasRole(bytes32, address) view returns (bool)'], provider);
 const tokenAbi = ['function symbol() view returns (string)', 'function decimals() view returns (uint8)'];
-const numbers = new Intl.NumberFormat('en-US', {maximumSignificantDigits: 6});
 
 export default function juicerHandler(events) {
   events
@@ -62,24 +61,23 @@ async function notify({event, log: {name, args}, blockNumber}) {
 
   // Juicer mints and escrows shares on the collateral's scale, including for
   // collateral with fewer decimals than the vault's ERC-20 decimals().
-  const amount = value => collateral.decimals === null
-    ? value.toString()
-    : numbers.format(ethers.utils.formatUnits(value, collateral.decimals));
-  const unit = symbol => collateral.decimals === null ? `base units of ${symbol}` : symbol;
-  const asset = unit(collateral.symbol);
+  const amount = (value, symbol = collateral.symbol) => collateral.decimals === null
+    ? `${value} base units of ${symbol}`
+    : formatTokenAmount(value, collateral.decimals, symbol);
+  const remaining = cap === null || used === null
+    ? 'remaining capacity unavailable'
+    : `${amount(cap.gt(used) ? cap.sub(used) : 0)} remaining`;
   let action;
   switch (name) {
     case 'Deposited':
-      action = `**${amount(args.assets)} ${asset}** deposited for ${who}`;
+      action = `received **${amount(args.shares, share)}** for a **${amount(args.assets)}** deposit into the 🧃 ${share} vault`;
       break;
     case 'RedeemRequested':
-      action = `${who} requested withdrawal #${args.requestId} of **${amount(args.shares)} ${unit(share)}**`;
+      action = `requested a withdrawal of **${amount(args.shares, share)}** from the 🧃 ${share} vault`;
       break;
     case 'Claimed':
-      action = `withdrawal #${args.requestId} paid **${amount(args.collateral)} ${asset}** to ${who}`;
+      action = `received **${amount(args.collateral)}** from a 🧃 ${share} withdrawal`;
       break;
   }
-  const usage = used === null ? '' : `${amount(used)} / `;
-  const limit = cap === null ? 'unavailable' : `**${usage}${amount(cap)} ${asset}**`;
-  broadcast(`🧃 **${share}** · ${action} · deposit cap ${limit}`);
+  broadcast(`${who} ${action} (${remaining})`);
 }

@@ -70,15 +70,15 @@ function emit(address, name, values) {
 beforeEach(() => jest.clearAllMocks());
 
 it.each([
-  [ethVault, 'jETH', '2-Pool-GETH', 18],
-  [btcVault, 'jBTC', 'tBTC', 18],
-  [newVault, 'jNEW', 'NEW', 6],
-])('reports a deposit from registered vault %s at the event block', async (vault, share, asset, decimals) => {
+  [ethVault, 'jETH', '2-Pool-GETH', 18, '2-Pool-GETH'],
+  [btcVault, 'jBTC', 'tBTC', 18, 'BTC'],
+  [newVault, 'jNEW', 'NEW', 6, 'NEW'],
+])('reports a deposit from registered vault %s at the event block', async (vault, share, asset, decimals, displayAsset) => {
   const {reads, units} = chain(vault, {share, asset, decimals});
   await emit(vault, 'Deposited', [alice, units('0.025'), units('0.02')]);
   expect(broadcast).toHaveBeenCalledTimes(1);
   expect(broadcast).toHaveBeenCalledWith(
-    `${formatAccount(alice)} received **0.02 ${share}** for a **0.025 ${asset}** deposit into the 🧃 ${share} vault (0.945 ${asset} remaining)`,
+    `${formatAccount(alice)} deposited **0.025 ${displayAsset}** to 🍊 Juicer (0.945 ${displayAsset} remaining)`,
   );
   expect(reads.every(read => read.blockTag === height)).toBe(true);
   expect(reads.map(read => read.name)).not.toContain('totalAssets');
@@ -90,8 +90,8 @@ it('distinguishes the request owner from the recipient of a partial payout', asy
   await emit(newVault, 'RedeemSettled', [7, units('0.4')]);
   await emit(newVault, 'Claimed', [7, bob, units('0.125')]);
   expect(broadcast.mock.calls.map(([message]) => message)).toEqual([
-    `${formatAccount(alice)} requested a withdrawal of **0.5 jNEW** from the 🧃 jNEW vault (0.945 NEW remaining)`,
-    `${formatAccount(bob)} received **0.125 NEW** from a 🧃 jNEW withdrawal (0.945 NEW remaining)`,
+    `${formatAccount(alice)} requested a withdrawal of **0.5 jNEW** from 🍊 Juicer (0.945 NEW remaining)`,
+    `${formatAccount(bob)} received **0.125 NEW** from a 🍊 Juicer withdrawal (0.945 NEW remaining)`,
   ]);
 });
 
@@ -118,7 +118,7 @@ it.each([
 it.each(['0', '1', '1.5'])('shows zero remaining when usage meets or exceeds a cap of %s', async cap => {
   chain(btcVault, {share: 'jBTC', asset: 'tBTC', used: '1.5', cap});
   await emit(btcVault, 'RedeemRequested', [8, alice, 1]);
-  expect(broadcast).toHaveBeenCalledWith(expect.stringContaining('(0 tBTC remaining)'));
+  expect(broadcast).toHaveBeenCalledWith(expect.stringContaining('(0 BTC remaining)'));
 });
 
 it('subtracts in base units before applying the feed’s amount precision and grouping', async () => {
@@ -126,14 +126,14 @@ it('subtracts in base units before applying the feed’s amount precision and gr
     used: '9007199254.740992', cap: '9007199254.740993'});
   await emit(newVault, 'Claimed', [4, bob, units('12345.6789')]);
   expect(broadcast).toHaveBeenCalledWith(
-    `${formatAccount(bob)} received **12 350 NEW** from a 🧃 jNEW withdrawal (0.000001 NEW remaining)`,
+    `${formatAccount(bob)} received **12 350 NEW** from a 🍊 Juicer withdrawal (0.000001 NEW remaining)`,
   );
 });
 
 it('still reports activity when the cap read fails', async () => {
   chain(btcVault, {share: 'jBTC', asset: 'tBTC', overrides: {tvlCap: new Error('RPC unavailable')}});
   await emit(btcVault, 'Deposited', [alice, 1, 1]);
-  expect(broadcast).toHaveBeenCalledWith(expect.stringContaining('deposit into the 🧃 jBTC vault (remaining capacity unavailable)'));
+  expect(broadcast).toHaveBeenCalledWith(expect.stringContaining('to 🍊 Juicer (remaining capacity unavailable)'));
 });
 
 it('marks remaining room unknown when the RPC cannot read usage', async () => {
@@ -147,8 +147,9 @@ it('marks remaining room unknown when the RPC cannot read usage', async () => {
 });
 
 it('labels raw amounts when collateral decimals are unavailable', async () => {
-  chain(newVault, {share: 'jNEW', asset: 'NEW', decimals: 6, overrides: {decimals: null}});
-  await emit(newVault, 'Deposited', [alice, 123, 123]);
-  expect(broadcast).toHaveBeenCalledWith(expect.stringContaining('**123 base units of NEW** deposit'));
-  expect(broadcast).toHaveBeenCalledWith(expect.stringContaining('(945000 base units of NEW remaining)'));
+  chain(btcVault, {share: 'jBTC', asset: 'tBTC', decimals: 18, overrides: {decimals: null}});
+  await emit(btcVault, 'Deposited', [alice, 123, 123]);
+  expect(broadcast).toHaveBeenCalledWith(
+    `${formatAccount(alice)} deposited **123 base units of tBTC** to 🍊 Juicer (945000000000000000 base units of tBTC remaining)`,
+  );
 });

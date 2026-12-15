@@ -144,19 +144,20 @@ SubLoop at the event block. Newly registered vaults are picked up automatically.
 `JUICER_SUBLOOP` defaults to the Hydration mainnet loop. Set it to the loop proxy
 address when running against a different Juicer deployment.
 
-- A deposit shows the shares credited to the receiver and the collateral deposited, including deposits routed through an adapter.
+- A deposit shows the collateral amount and the account credited by the vault, including deposits routed through an adapter.
 - A withdrawal request shows the owner and the amount requested in vault shares.
 - A payout shows the collateral delivered to the receiver by each `Claimed` event, including partial claims.
   Keeper settlement makes funds claimable and produces no additional feed message.
 
 Each message ends with the remaining deposit capacity in collateral units at the end of the event block.
+The feed displays tBTC collateral amounts as BTC.
 Remaining capacity is the deposit cap less `stayingAssets()`, or less `totalAssets()` on earlier vaults,
 with a floor of zero. If either read fails, the message says remaining capacity is unavailable.
 
 ```text
-<account> received **0.01 jBTC** for a **0.01 tBTC** deposit into the 🧃 jBTC vault (2.21 tBTC remaining)
-<account> requested a withdrawal of **0.005 jBTC** from the 🧃 jBTC vault (2.215 tBTC remaining)
-<account> received **0.005 tBTC** from a 🧃 jBTC withdrawal (2.215 tBTC remaining)
+<account> deposited **0.01 BTC** to 🍊 Juicer (2.21 BTC remaining)
+<account> requested a withdrawal of **0.005 jBTC** from 🍊 Juicer (2.215 BTC remaining)
+<account> received **0.005 BTC** from a 🍊 Juicer withdrawal (2.215 BTC remaining)
 ```
 
 ### ICE Intent Fills

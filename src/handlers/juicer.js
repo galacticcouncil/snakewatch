@@ -8,6 +8,7 @@ import {provider, toAccount} from "../utils/evm.js";
 const vaultRole = ethers.utils.id('VAULT_ROLE');
 const loop = new ethers.Contract(juicerSubLoop, ['function hasRole(bytes32, address) view returns (bool)'], provider);
 const tokenAbi = ['function symbol() view returns (string)', 'function decimals() view returns (uint8)'];
+const juicerLabel = '🍊 Juicer';
 
 export default function juicerHandler(events) {
   events
@@ -23,7 +24,8 @@ async function collateralMetadata(vault, at) {
     token.symbol(at).catch(() => address),
     token.decimals(at).catch(() => null),
   ]);
-  return {symbol, decimals};
+  // Show tBTC amounts in BTC. Unscaled base units keep the token's own symbol.
+  return {symbol: symbol === 'tBTC' && decimals !== null ? 'BTC' : symbol, decimals};
 }
 
 async function capUsed(vault, at) {
@@ -53,7 +55,7 @@ async function notify({event, log: {name, args}, blockNumber}) {
   const recipient = args.user ?? args.owner ?? args.receiver;
   const [who, share, collateral, used, cap] = await Promise.all([
     toAccount(recipient).then(formatAccount).catch(() => `\`${recipient}\``),
-    vault.symbol(at).catch(() => address),
+    name === 'RedeemRequested' ? vault.symbol(at).catch(() => address) : null,
     collateralMetadata(vault, at).catch(() => ({symbol: 'collateral', decimals: null})),
     capUsed(vault, at).catch(() => null),
     vault.tvlCap(at).catch(() => null),
@@ -70,13 +72,13 @@ async function notify({event, log: {name, args}, blockNumber}) {
   let action;
   switch (name) {
     case 'Deposited':
-      action = `received **${amount(args.shares, share)}** for a **${amount(args.assets)}** deposit into the 🧃 ${share} vault`;
+      action = `deposited **${amount(args.assets)}** to ${juicerLabel}`;
       break;
     case 'RedeemRequested':
-      action = `requested a withdrawal of **${amount(args.shares, share)}** from the 🧃 ${share} vault`;
+      action = `requested a withdrawal of **${amount(args.shares, share)}** from ${juicerLabel}`;
       break;
     case 'Claimed':
-      action = `received **${amount(args.collateral)}** from a 🧃 ${share} withdrawal`;
+      action = `received **${amount(args.collateral)}** from a ${juicerLabel} withdrawal`;
       break;
   }
   broadcast(`${who} ${action} (${remaining})`);

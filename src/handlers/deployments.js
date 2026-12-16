@@ -1,6 +1,13 @@
+import ethers from "ethers";
 import {api} from "../api.js";
 import {getAlerts} from "../utils/alerts.js";
 import {analyzeBytecode, attempt, probeContract, probeDeployer} from "../utils/contractIntel.js";
+
+const looperFactory = '0xc9efdc68f8a107a27ab4ac614eb3c5ed25b95522';
+const looperImplementation = '0xdae510c0e55d6d6c845366361ed3eb989a064cc0';
+const looper = new ethers.utils.Interface([
+  'event PositionCreated(uint256 indexed tokenId, address position)',
+]);
 
 // Addresses already holding bytecode, so normal calls to them are skipped without a chain
 // read. Seeded once at init from evm.accountCodes and extended as new deploys are seen.
@@ -45,18 +52,34 @@ async function executedHandler({event, siblings, blockNumber, blockHash}) {
 
     knownContracts.add(address); // remember so we never re-check it
     if (before.toHex() === '0x') {
-      const intel = await gatherIntel(address, after.toHex(), deployer, target);
+      const intel = await inspectDeployment(address, after.toHex(), deployer, target, siblings);
+      if (intel === null) continue;
       await getAlerts().checkDeployment(address, blockNumber, {deployer, txHash, ...intel});
     }
   }
 }
 
-// enrichment is strictly best-effort: whatever fails, the bare alert still goes out
-async function gatherIntel(address, codeHex, deployer, target) {
+// the outer target can be dispatch, and a batch can create several contracts
+function openedByLooper(address, siblings) {
+  return siblings.some(({section, method, data}) => {
+    if (section !== 'evm' || method !== 'Log') return false;
+    const log = data?.log;
+    if (log?.address?.toString().toLowerCase() !== looperFactory) return false;
+    try {
+      return looper.parseLog(log.toHuman()).args.position.toLowerCase() === address;
+    } catch {
+      return false;
+    }
+  });
+}
+
+// only a confirmed position returns null. failed enrichment still sends a bare alert.
+async function inspectDeployment(address, codeHex, deployer, target, siblings) {
   try {
     const code = analyzeBytecode(codeHex);
-    // a candidate that isn't the call target was spawned by an inner CREATE/CREATE2 —
-    // the transaction target is the factory
+    if (code.minimalProxyImpl === looperImplementation && openedByLooper(address, siblings)) return null;
+
+    // "via" identifies the outer call target, which may forward to a factory
     const factory = target && target !== address ? target : null;
     const [probe, deployerIntel, factoryKnown] = await Promise.all([
       probeContract(address),

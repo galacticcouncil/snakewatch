@@ -68,15 +68,19 @@ ALERT_PRICE_DELTA='[["GDOT/DOT", "5%", "10m"], ["GDOT/USDT", "10%", "1m"], ["DOT
 
 ### ALERT_DEPLOYMENT (Contract Deployment Monitoring)
 **Type:** boolean toggle (`1` / `true` / `yes` / `on` to enable; unset or anything else disables)
-**Purpose:** Notify on every EVM contract deployment on the chain
+**Purpose:** Notify on EVM contract deployments except confirmed Looper positions
 
 ```bash
 ALERT_DEPLOYMENT=true
 ```
 
 **Alert Behavior:**
-- **🚨 TRIGGERED**: Fires once per deployed contract with its address, block number and
+- **🚨 TRIGGERED**: Fires once per reported contract with its address, block number and
   an intel report on the fresh contract
+- SnakeWatch skips a Looper position only when its EIP-1167 proxy points to
+  `0xdae510c0e55d6d6c845366361ed3eb989a064cc0` and the Looper factory
+  (`0xc9efdc68f8a107a27ab4ac614eb3c5ed25b95522`) emits `PositionCreated` for that
+  address in the same extrinsic. Other deployments in the batch still trigger alerts.
 - No resolution state — each deployment is a standalone notification
 
 **Detection:** Rather than relying on `evm.Created` (which Frontier only emits for top-level

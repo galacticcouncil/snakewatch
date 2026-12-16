@@ -277,7 +277,7 @@ class Alerts {
         `${i === lines.length - 1 ? '└' : '├'} ${line}`),
     ].join('\n');
 
-    // fire-and-forget notification: every deployment notifies, no active state to resolve
+    // fire-and-forget notification, no active state to resolve
     await this.triggerAlert('deployment', address, 'BAD', message, false);
   }
 

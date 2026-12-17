@@ -15,8 +15,11 @@ const TREASURY_EVM_ADDRESS = '0x6d6f646c70792f74727372790000000000000000';
 // the position holds and the liquidator receives is GIGAHDX, 1:1 in amount.
 export const liquidatedAssetId = currencyId => currencyId === ST_HDX ? GIGAHDX : currencyId;
 
+// Treasury takes over the seized GIGAHDX and the HOLLAR debt instead of selling it.
+export const isGigaHdxLiquidation = ({siblings}) =>
+  siblings.some(({section, method}) => section === 'liquidation' && method === 'GigaHdxLiquidated');
+
 // GIGAHDX liquidations are funded by Treasury borrowing HOLLAR (and repaying any
 // surplus) within the same extrinsic. That is plumbing, not a Treasury loan.
-export const isGigaHdxLiquidationFunding = ({siblings}, address) =>
-  address.toLowerCase() === TREASURY_EVM_ADDRESS
-  && siblings.some(({section, method}) => section === 'liquidation' && method === 'GigaHdxLiquidated');
+export const isGigaHdxLiquidationFunding = (payload, address) =>
+  address.toLowerCase() === TREASURY_EVM_ADDRESS && isGigaHdxLiquidation(payload);

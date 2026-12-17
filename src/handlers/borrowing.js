@@ -8,7 +8,7 @@ import Borrowers from "../utils/borrowers.js";
 import {notInRouter} from "./router.js";
 import {getAlerts} from "../utils/alerts.js";
 import ethers from "ethers";
-import {borrowMarketFlag, isGigaHdxLiquidationFunding, liquidatedAssetId} from "../markets.js";
+import {borrowMarketFlag, isGigaHdxLiquidation, isGigaHdxLiquidationFunding, liquidatedAssetId} from "../markets.js";
 import {isBilPool} from "./bil-depositor.js";
 
 const borrowers = new Borrowers();
@@ -64,11 +64,17 @@ async function repay(payload) {
   broadcast(message);
 }
 
-async function liquidationCall({log: {args}}) {
+async function liquidationCall(payload) {
+  const {log: {args}} = payload;
   const currencyId = liquidatedAssetId(ERC20Mapping.decodeEvmAddress(args.collateralAsset));
   if (currencyId != null) await loadCurrency(currencyId);
   const collateral = {currencyId, amount: args.liquidatedCollateralAmount}
   const [liquidator, user] = await Promise.all([toAccount(args.liquidator), toAccount(args.user)]);
+  if (isGigaHdxLiquidation(payload)) {
+    const debt = {currencyId: ERC20Mapping.decodeEvmAddress(args.debtAsset), amount: args.debtToCover};
+    broadcast(`${formatAccount(liquidator)} took over ${await formatAsset(collateral)} with ${await formatAsset(debt)} debt from ${formatAccount(user)}`);
+    return;
+  }
   const message = `${formatAccount(liquidator)} liquidated ${await formatAsset(collateral)} of ${formatAccount(user)}`;
   broadcast(message);
 }

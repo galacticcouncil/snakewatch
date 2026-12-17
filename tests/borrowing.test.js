@@ -1,6 +1,7 @@
 import {
   BIL_MONEY_MARKET_POOL_ADDRESS,
   borrowMarketFlag,
+  isGigaHdxLiquidation,
   isGigaHdxLiquidationFunding,
   liquidatedAssetId,
 } from "../src/markets.js";
@@ -28,6 +29,11 @@ describe("GIGAHDX liquidations", () => {
     expect(liquidatedAssetId(670)).toBe(67);
     expect(liquidatedAssetId(19)).toBe(19);
     expect(liquidatedAssetId(null)).toBe(null);
+  });
+
+  it("tells takeovers from ordinary liquidations", () => {
+    expect(isGigaHdxLiquidation(liquidation)).toBe(true);
+    expect(isGigaHdxLiquidation({siblings: [{section: "liquidation", method: "Liquidated"}]})).toBe(false);
   });
 
   it("recognises the Treasury funding leg", () => {

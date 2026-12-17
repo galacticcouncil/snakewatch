@@ -1,4 +1,9 @@
-import {BIL_MONEY_MARKET_POOL_ADDRESS, borrowMarketFlag} from "../src/markets.js";
+import {
+  BIL_MONEY_MARKET_POOL_ADDRESS,
+  borrowMarketFlag,
+  isGigaHdxLiquidationFunding,
+  liquidatedAssetId,
+} from "../src/markets.js";
 
 describe("borrow market flag", () => {
   it("marks the checksummed BIL pool address", () => {
@@ -12,5 +17,26 @@ describe("borrow market flag", () => {
 
   it("does not mark another money-market pool", () => {
     expect(borrowMarketFlag("0x" + "77".repeat(20))).toBe("");
+  });
+});
+
+describe("GIGAHDX liquidations", () => {
+  const treasury = "0x6d6F646c70792f74727372790000000000000000";
+  const liquidation = {siblings: [{section: "evm", method: "Log"}, {section: "liquidation", method: "GigaHdxLiquidated"}]};
+
+  it("shows stHDX collateral as GIGAHDX and leaves other assets alone", () => {
+    expect(liquidatedAssetId(670)).toBe(67);
+    expect(liquidatedAssetId(19)).toBe(19);
+    expect(liquidatedAssetId(null)).toBe(null);
+  });
+
+  it("recognises the Treasury funding leg", () => {
+    expect(isGigaHdxLiquidationFunding(liquidation, treasury)).toBe(true);
+  });
+
+  it("keeps ordinary Treasury borrows and other borrowers", () => {
+    const ordinary = {siblings: [{section: "evm", method: "Log"}, {section: "liquidation", method: "Liquidated"}]};
+    expect(isGigaHdxLiquidationFunding(ordinary, treasury)).toBe(false);
+    expect(isGigaHdxLiquidationFunding(liquidation, "0x" + "11".repeat(20))).toBe(false);
   });
 });

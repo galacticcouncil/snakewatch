@@ -82,7 +82,11 @@ export function getPrice(asset, target) {
 
 export const hdx = amount => ({currencyId: 0, amount});
 
+// Tickers that differ from the on-chain registry symbol (67 is registered as GIGAHDX).
+const tickers = {67: 'GHDX'};
+
 export const symbol = currencyId => {
+  if (tickers[currencyId]) return tickers[currencyId];
   const currency = currencies[currencyId];
   if (!currency) return currencyId.toString();
   if (currency.assetType === 'Bond') {

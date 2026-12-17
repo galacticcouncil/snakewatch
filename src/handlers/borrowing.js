@@ -70,12 +70,9 @@ async function liquidationCall(payload) {
   if (currencyId != null) await loadCurrency(currencyId);
   const collateral = {currencyId, amount: args.liquidatedCollateralAmount}
   const [liquidator, user] = await Promise.all([toAccount(args.liquidator), toAccount(args.user)]);
-  if (isGigaHdxLiquidation(payload)) {
-    const debt = {currencyId: ERC20Mapping.decodeEvmAddress(args.debtAsset), amount: args.debtToCover};
-    broadcast(`${formatAccount(liquidator)} took over ${await formatAsset(collateral)} with ${await formatAsset(debt)} debt from ${formatAccount(user)}`);
-    return;
-  }
-  const message = `${formatAccount(liquidator)} liquidated ${await formatAsset(collateral)} of ${formatAccount(user)}`;
+  const message = isGigaHdxLiquidation(payload)
+    ? `${formatAccount(liquidator)} adopted ${await formatAsset(collateral)} from ${formatAccount(user)}`
+    : `${formatAccount(liquidator)} liquidated ${await formatAsset(collateral)} of ${formatAccount(user)}`;
   broadcast(message);
 }
 

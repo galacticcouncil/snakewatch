@@ -8,7 +8,7 @@ import Borrowers from "../utils/borrowers.js";
 import {notInRouter} from "./router.js";
 import {getAlerts} from "../utils/alerts.js";
 import ethers from "ethers";
-import {borrowMarketFlag} from "../markets.js";
+import {borrowMarketFlag, isGigaHdxLiquidationFunding, liquidatedAssetId} from "../markets.js";
 import {isBilPool} from "./bil-depositor.js";
 
 const borrowers = new Borrowers();
@@ -47,6 +47,7 @@ async function withdraw({log: {args: {reserve, amount, to}}}) {
 
 async function borrow(payload) {
   const {log: {args: {reserve, amount, onBehalfOf}}} = payload;
+  if (isGigaHdxLiquidationFunding(payload, onBehalfOf)) return;
   const borrowed = {currencyId: ERC20Mapping.decodeEvmAddress(reserve), amount}
   const account = await toAccount(onBehalfOf);
   const address = payload.event.data.log.address;
@@ -54,7 +55,9 @@ async function borrow(payload) {
   broadcast(message);
 }
 
-async function repay({log: {args: {reserve, amount, user}}}) {
+async function repay(payload) {
+  const {log: {args: {reserve, amount, user}}} = payload;
+  if (isGigaHdxLiquidationFunding(payload, user)) return;
   const repaid = {currencyId: ERC20Mapping.decodeEvmAddress(reserve), amount}
   const account = await toAccount(user);
   const message = `${formatAccount(account)} repaid ${await formatAsset(repaid)}`;
@@ -62,7 +65,9 @@ async function repay({log: {args: {reserve, amount, user}}}) {
 }
 
 async function liquidationCall({log: {args}}) {
-  const collateral = {currencyId: ERC20Mapping.decodeEvmAddress(args.collateralAsset), amount: args.liquidatedCollateralAmount}
+  const currencyId = liquidatedAssetId(ERC20Mapping.decodeEvmAddress(args.collateralAsset));
+  if (currencyId != null) await loadCurrency(currencyId);
+  const collateral = {currencyId, amount: args.liquidatedCollateralAmount}
   const [liquidator, user] = await Promise.all([toAccount(args.liquidator), toAccount(args.user)]);
   const message = `${formatAccount(liquidator)} liquidated ${await formatAsset(collateral)} of ${formatAccount(user)}`;
   broadcast(message);
